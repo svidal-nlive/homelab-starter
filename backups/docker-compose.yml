@@ -1,0 +1,41 @@
+version: "3.9"
+
+volumes:
+  v_wp_example_com_html:
+    external: true
+    name: v_wp_example_com_html
+  v_wp_example_com_db:
+    external: true
+    name: v_wp_example_com_db
+  v_mailu_maildata:
+    external: true
+    name: v_mailu_maildata
+  v_mailu_mailstate:
+    external: true
+    name: v_mailu_mailstate
+  v_mailu_filter:
+    external: true
+    name: v_mailu_filter
+
+services:
+  restic:
+    image: lobaro/restic-backup-docker:1.6.0
+    restart: unless-stopped
+    environment:
+      - RESTIC_REPOSITORY=${RESTIC_REPOSITORY}
+      - RESTIC_PASSWORD=${RESTIC_PASSWORD}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - BACKUP_CRON=${CRON_SCHEDULE}
+      - TZ=${TZ}
+      - RESTIC_BACKUP_ARGS=--verbose --exclude=/data/wp/db --exclude=/data/tmp --exclude=/data/cache
+      - RESTIC_FORGET_ARGS=--prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6
+      - RESTIC_BACKUP_SOURCES=/data
+    volumes:
+      - v_wp_example_com_html:/data/wp/html:ro
+      - v_wp_example_com_db:/data/wp/db:ro
+      - v_mailu_maildata:/data/mail/data:ro
+      - v_mailu_mailstate:/data/mail/state:ro
+      - v_mailu_filter:/data/mail/filter:ro
+      - ../proxy/traefik/certs:/data/traefik-acme:ro
+    # For a consistent MariaDB backup, add a dump job writing SQL dumps into a mounted folder before restic runs.
