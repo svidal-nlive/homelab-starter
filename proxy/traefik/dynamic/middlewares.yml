@@ -1,0 +1,41 @@
+http:
+  middlewares:
+    https-redirect:
+      redirectScheme:
+        scheme: https
+        permanent: true
+    auth:
+      basicAuth:
+        users:
+          - "admin:$apr1$REPLACE$CHANGE_THIS_HASH_FIRST"
+    security-headers:
+      headers:
+        frameDeny: true
+        sslRedirect: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        referrerPolicy: "no-referrer"
+        stsSeconds: 63072000
+        stsIncludeSubdomains: true
+        stsPreload: true
+    wordpress-security-headers:
+      chain:
+        middlewares:
+          - wordpress-frame-fix
+          - wordpress-base-security
+    wordpress-frame-fix:
+      headers:
+        customResponseHeaders:
+          X-Frame-Options: "SAMEORIGIN"
+    wordpress-base-security:
+      headers:
+        frameDeny: false
+        sslRedirect: true
+        browserXssFilter: true
+        contentTypeNosniff: true
+        referrerPolicy: "no-referrer"
+        stsSeconds: 63072000
+        stsIncludeSubdomains: true
+        stsPreload: true
+        customRequestHeaders:
+          X-Forwarded-Proto: "https"
