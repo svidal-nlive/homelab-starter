@@ -1,0 +1,20 @@
+# Traefik ACME state & logs
+proxy/traefik/certs/acme.json
+proxy/traefik/certs/acme.json.backup
+proxy/traefik/logs/
+
+# Backup artifacts (if any local dumps are later added)
+**/db-dumps/
+
+# Editor / system
+.DS_Store
+*.swp
+*.bak
+*.backup
+
+# Node, Python, etc. (in case of future extensions)
+node_modules/
+__pycache__/
+
+# Prevent accidentally committing sensitive override copies
+secrets*/
