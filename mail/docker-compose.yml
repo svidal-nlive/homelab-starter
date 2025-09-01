@@ -1,0 +1,124 @@
+version: "3.9"
+
+networks:
+  web:
+    external: true
+  mailu:
+    name: mailu
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.23.10.0/24
+
+volumes:
+  v_mailu_maildata:
+    name: v_mailu_maildata
+  v_mailu_mailstate:
+    name: v_mailu_mailstate
+  v_mailu_filter:
+    name: v_mailu_filter
+  v_mailu_cert:
+    name: v_mailu_cert
+
+services:
+  redis:
+    image: redis:alpine
+    restart: unless-stopped
+    networks:
+      - mailu
+
+  front:
+    image: mailu/nginx:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+      - web
+    depends_on:
+      - imap
+      - smtp
+      - admin
+      - webmail
+      - antispam
+    volumes:
+      - v_mailu_cert:/certs
+      - v_mailu_filter:/overrides
+    ports:
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "110:110"
+      - "995:995"
+      - "143:143"
+      - "993:993"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.mailu.rule=Host(`mail.${TOP_DOMAIN}`)
+      - traefik.http.routers.mailu.entrypoints=websecure
+      - traefik.http.routers.mailu.tls=true
+      - traefik.http.routers.mailu.tls.certresolver=letsencrypt
+      - traefik.http.services.mailu.loadbalancer.server.port=80
+
+  imap:
+    image: mailu/dovecot:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+    volumes:
+      - v_mailu_mailstate:/var/lib/dovecot
+      - v_mailu_maildata:/var/mail
+      - v_mailu_filter:/overrides
+
+  smtp:
+    image: mailu/postfix:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+    volumes:
+      - v_mailu_maildata:/var/mail
+      - v_mailu_filter:/overrides
+
+  antispam:
+    image: mailu/rspamd:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+    volumes:
+      - v_mailu_filter:/overrides
+
+  antivirus:
+    image: mailu/clamav:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+
+  admin:
+    image: mailu/admin:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+    volumes:
+      - v_mailu_maildata:/data
+      - v_mailu_filter:/overrides
+      - v_mailu_cert:/certs
+
+  webmail:
+    image: mailu/roundcube:${VERSION}
+    env_file:
+      - ./mailu.env
+    restart: unless-stopped
+    networks:
+      - mailu
+    volumes:
+      - v_mailu_filter:/overrides
