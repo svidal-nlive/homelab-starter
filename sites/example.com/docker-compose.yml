@@ -1,0 +1,59 @@
+version: "3.9"
+
+networks:
+  web:
+    external: true
+
+volumes:
+  v_wp_example_com_html:
+    name: v_wp_example_com_html
+  v_wp_example_com_db:
+    name: v_wp_example_com_db
+
+services:
+  db:
+    image: mariadb:10.11
+    restart: unless-stopped
+    environment:
+      - MYSQL_DATABASE=wp
+      - MYSQL_USER=wp
+      - MYSQL_PASSWORD=${WP_DB_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - TZ=${TZ}
+    volumes:
+      - v_wp_example_com_db:/var/lib/mysql
+
+  wp:
+    image: wordpress:6.5-fpm
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      - WORDPRESS_DB_HOST=db:3306
+      - WORDPRESS_DB_USER=wp
+      - WORDPRESS_DB_PASSWORD=${WP_DB_PASSWORD}
+      - WORDPRESS_DB_NAME=wp
+      - TZ=${TZ}
+      - WORDPRESS_CONFIG_EXTRA=define('FS_METHOD','direct'); define('WP_MEMORY_LIMIT','256M');
+    volumes:
+      - v_wp_example_com_html:/var/www/html
+
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    depends_on:
+      - wp
+    volumes:
+      - v_wp_example_com_html:/var/www/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - web
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.wp-examplecom.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
+      - traefik.http.routers.wp-examplecom.entrypoints=websecure
+      - traefik.http.routers.wp-examplecom.tls=true
+      - traefik.http.routers.wp-examplecom.tls.certresolver=letsencrypt
+      - traefik.http.routers.wp-examplecom.tls.domains[0].main=${DOMAIN}
+      - traefik.http.routers.wp-examplecom.tls.domains[0].sans=*.${DOMAIN}
+      - traefik.http.routers.wp-examplecom.middlewares=wordpress-security-headers@file
